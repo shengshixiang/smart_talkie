@@ -1,5 +1,5 @@
 {
-  "captured_at_utc": "2026-12-29T15:17:15.111360+00:00",
+  "captured_at_utc": "2026-12-29T23:31:46.988903+00:00",
   "scope": "read-only lexical source inventory; no build, HTTP/WS, Pion or device execution",
   "files": [
     {
@@ -119,8 +119,8 @@
     },
     {
       "path": "android/app/src/main/java/com/smarttalkie/LeaseClock.kt",
-      "sha256": "3a55805595fd549de37785b10468c784c9bfb3fcdd9196145f4ccdd473a748e2",
-      "lines": 14
+      "sha256": "64dd3e7e632d3b775fa2269e4e4e4073ecf30cb044ca550b95356130a394337a",
+      "lines": 33
     },
     {
       "path": "android/app/src/main/java/com/smarttalkie/ListeningService.kt",
