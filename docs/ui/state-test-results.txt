@@ -1,0 +1,30 @@
+PASS initial state requires active listening
+PASS grant alone cannot open microphone; vibration confirmation required
+PASS early release rejects late grant
+PASS cancel during vibration rejects its delayed callback
+PASS old request cannot grant or confirm a new hold
+PASS 滑出按钮 invalidates hold
+PASS 失焦 invalidates hold
+PASS pointercancel invalidates hold
+PASS lostpointercapture invalidates hold
+PASS Escape invalidates hold
+PASS 页面后台 invalidates hold
+PASS busy prevents speech
+PASS silent prevents speech
+PASS none prevents speech
+PASS offline prevents speech
+PASS permission prevents speech
+PASS disabled prevents speech
+PASS revoked prevents speech
+PASS interrupt prevents speech
+PASS disconnect immediately closes mic; reconnect cannot resume speech
+PASS lock permits listening only and unlock requires fresh press
+PASS all listeners leaving stops existing speech
+PASS audio reception is distinct from connection and listening
+PASS 60 seconds forces release and next hold is independent
+PASS reset never reuses request identifiers
+PASS duplicate current grant is idempotent and preserves current lease
+PASS notification permission is not microphone permission
+PASS stopping service prevents reception after reconnect
+
+28 interaction model checks passed. No network or microphone used.

@@ -1,0 +1,5 @@
+.env
+backups/
+validation-output/
+*.local.conf
+init-secrets.local/

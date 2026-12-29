@@ -1,0 +1,287 @@
+{
+  "captured_at_utc": "2026-12-29T15:17:15.111360+00:00",
+  "scope": "read-only lexical source inventory; no build, HTTP/WS, Pion or device execution",
+  "files": [
+    {
+      "path": "server/cmd/talkie/main.go",
+      "sha256": "21bf20ed7d49d39077725d6c5bdc829cadfb9fa92f98de2c225d3d9149ec8552",
+      "lines": 158
+    },
+    {
+      "path": "server/cmd/talkie/main_test.go",
+      "sha256": "82c7a94f08f6de69bb9237dcfb0e658fee18223438360b3035bd9b007fe947c7",
+      "lines": 78
+    },
+    {
+      "path": "server/internal/talkie/config.go",
+      "sha256": "3c742fadf368015672bb12c7730993dbea7014908bb0b6e5a0ee4a23a257002d",
+      "lines": 66
+    },
+    {
+      "path": "server/internal/talkie/config_test.go",
+      "sha256": "efbfa2c593817d3c353bfdbf8e25f0c90cecae184f553c2183f30c48e3e8d33e",
+      "lines": 54
+    },
+    {
+      "path": "server/internal/talkie/container_test.go",
+      "sha256": "0f30ff59e5990f01735b4fa465be0142d9114598cfa9415dd5003ea9db5672e2",
+      "lines": 60
+    },
+    {
+      "path": "server/internal/talkie/family_test.go",
+      "sha256": "945d21278da6226d717f2520312e82dff1137e0f4b16eeb3962f057085dcbfd7",
+      "lines": 54
+    },
+    {
+      "path": "server/internal/talkie/floor.go",
+      "sha256": "7e7ea20b0ef6fcbca0d43293247e139ef4b06ea693753c88d68e0f71d063fdc5",
+      "lines": 155
+    },
+    {
+      "path": "server/internal/talkie/floor_test.go",
+      "sha256": "72228f2123c55d0b64f626bdc5372511908da2e0dd5039a6807ac977834371ce",
+      "lines": 154
+    },
+    {
+      "path": "server/internal/talkie/http.go",
+      "sha256": "9a413d13076eac890877862f22c4e8196c42840acd6d21202503334722c11f28",
+      "lines": 495
+    },
+    {
+      "path": "server/internal/talkie/http_test.go",
+      "sha256": "6a85d35d136975bb538a665f624006454f553adfbab18f1b4336f268f376d723",
+      "lines": 308
+    },
+    {
+      "path": "server/internal/talkie/hub.go",
+      "sha256": "3eef6cea2f625ed560e083ed42d162b5d4daccecefbf2afa5f0c92397916c9ef",
+      "lines": 677
+    },
+    {
+      "path": "server/internal/talkie/identity_test.go",
+      "sha256": "7ea96a613093b563af507f364ddbea5231ca672bd6da9187c840d33f3fc71c3e",
+      "lines": 211
+    },
+    {
+      "path": "server/internal/talkie/media.go",
+      "sha256": "dd62d946a2b6b54fddf53f40deed6f57f293dce98c90ca36dc41840395b02b44",
+      "lines": 222
+    },
+    {
+      "path": "server/internal/talkie/media_test.go",
+      "sha256": "ff582f99b80e8d43e05fd01a12f2ea12b0f772b75c34891f5a36c1d3d60449bf",
+      "lines": 135
+    },
+    {
+      "path": "server/internal/talkie/slow_test.go",
+      "sha256": "56bfd7bb43b69941b5a9d16113cf56c47fab6fe0808fd382becfb06636bd2669",
+      "lines": 119
+    },
+    {
+      "path": "server/internal/talkie/stats.go",
+      "sha256": "e1bc2917d62733bdc384002c68f4b895162f15059d04a32cda99bed230f3a0d7",
+      "lines": 92
+    },
+    {
+      "path": "server/internal/talkie/store.go",
+      "sha256": "18b802c16da090180dca3c6e91c85fd79e27c5e7d16100409a4eb958c0447f1a",
+      "lines": 310
+    },
+    {
+      "path": "server/internal/talkie/webrtc_test.go",
+      "sha256": "1be2448e8779594bd34901e822ed232230beff2fac80d9fc694600be5f73d25e",
+      "lines": 668
+    },
+    {
+      "path": "android/app/src/main/java/com/smarttalkie/AudioRoute.kt",
+      "sha256": "f6fa1b98fe2c136756a28c84cfb1508cb209f094197669bafa40f6e2032fdb10",
+      "lines": 68
+    },
+    {
+      "path": "android/app/src/main/java/com/smarttalkie/AuthPolicy.kt",
+      "sha256": "f42e3b6d47ab8f19dd2469ee878dcab26bc85c07c42f25adef81a3dafacf3287",
+      "lines": 7
+    },
+    {
+      "path": "android/app/src/main/java/com/smarttalkie/FloorMachine.kt",
+      "sha256": "7e5ba7cd0c997f22f30d3e7198259e737577a1e2f76d6d168a046c5a4fb2f7e6",
+      "lines": 112
+    },
+    {
+      "path": "android/app/src/main/java/com/smarttalkie/FocusTransitions.kt",
+      "sha256": "e35e35f8c9f6e2af55df9cee22e51acdf0f91928848cda52ef1c236097c911a1",
+      "lines": 11
+    },
+    {
+      "path": "android/app/src/main/java/com/smarttalkie/IceRound.kt",
+      "sha256": "2ab686730fc05e6ac7330a9f84a8c6276e98d92c199a34bc339c571995bfdc61",
+      "lines": 35
+    },
+    {
+      "path": "android/app/src/main/java/com/smarttalkie/LeaseClock.kt",
+      "sha256": "3a55805595fd549de37785b10468c784c9bfb3fcdd9196145f4ccdd473a748e2",
+      "lines": 14
+    },
+    {
+      "path": "android/app/src/main/java/com/smarttalkie/ListeningService.kt",
+      "sha256": "97edfd0b4295d5825581d3f2fa11fc3ef90d56cdcb4c43e154134afaa21b2eb0",
+      "lines": 74
+    },
+    {
+      "path": "android/app/src/main/java/com/smarttalkie/MainActivity.kt",
+      "sha256": "047310253e762f707b62c2d13af68cd407bb947e45c721d27e7a3ae3fcc818e3",
+      "lines": 321
+    },
+    {
+      "path": "android/app/src/main/java/com/smarttalkie/Protocol.kt",
+      "sha256": "dac4338923e2836a6aa2d9bf3c87203d6272e12154981e706d0f174a68725271",
+      "lines": 43
+    },
+    {
+      "path": "android/app/src/main/java/com/smarttalkie/RtcAudio.kt",
+      "sha256": "ec42dcbebbea0adf1e4fcd3ab9d8db46d006852cb79f953be2fd3859e50d7030",
+      "lines": 177
+    },
+    {
+      "path": "android/app/src/main/java/com/smarttalkie/ServerAddress.kt",
+      "sha256": "0e1963e551300811bef4cace807a513dd4a3238f3a57f5753168f72e769756ff",
+      "lines": 21
+    },
+    {
+      "path": "android/app/src/main/java/com/smarttalkie/SessionStore.kt",
+      "sha256": "91186f3c43eb007ce7c6c37066cae4788752532e3cab8aa805591eb38a6627f2",
+      "lines": 43
+    },
+    {
+      "path": "android/app/src/main/java/com/smarttalkie/StateVersions.kt",
+      "sha256": "eee3e388504ea23f9b18d4f1835fffd51148e6471a7e12eefa5c6958da74c088",
+      "lines": 14
+    },
+    {
+      "path": "android/app/src/main/java/com/smarttalkie/TalkieRuntime.kt",
+      "sha256": "5476d10a382f8b6ce1975a4559357e4437e7ec4f19d3fab11c44fb3350fdeb0c",
+      "lines": 455
+    },
+    {
+      "path": "server/internal/talkie/admin.html",
+      "sha256": "adaaa20fc966329f87e29c8dcd7d0f3ff5827b5be570c49666464c150b7d345f",
+      "lines": 29
+    },
+    {
+      "path": "server/Dockerfile",
+      "sha256": "01d012c2866b7bcb815322cadd96e0d3b5cd08c8fbd1fe0602b4ddbed7ad355e",
+      "lines": 18
+    }
+  ],
+  "go_inbound_case_strings": [
+    "busy",
+    "client_state",
+    "floor_cancel",
+    "floor_release",
+    "floor_request",
+    "invalid_request",
+    "no_listeners",
+    "ping",
+    "rtc_ice",
+    "rtc_offer",
+    "stale_request"
+  ],
+  "go_outbound_types": [
+    "error",
+    "floor_cancelled",
+    "floor_denied",
+    "floor_granted",
+    "floor_revoked",
+    "pong",
+    "rtc_answer",
+    "rtc_ice",
+    "session_revoked",
+    "state",
+    "welcome"
+  ],
+  "android_outbound_types": [
+    "client_state",
+    "floor_cancel",
+    "floor_release",
+    "floor_request",
+    "ping",
+    "rtc_ice",
+    "rtc_offer"
+  ],
+  "android_inbound_branch_strings": [
+    "BUSY",
+    "DISABLED",
+    "KICKED",
+    "NO_LISTENERS",
+    "PASSWORD_RESET",
+    "REPLACED",
+    "error",
+    "floor_cancelled",
+    "floor_denied",
+    "floor_granted",
+    "floor_revoked",
+    "pong",
+    "rtc_answer",
+    "rtc_ice",
+    "session_revoked",
+    "state",
+    "welcome"
+  ],
+  "android_protocol_types": [
+    "client_state",
+    "error",
+    "floor_cancel",
+    "floor_cancelled",
+    "floor_denied",
+    "floor_granted",
+    "floor_release",
+    "floor_request",
+    "floor_revoked",
+    "ping",
+    "pong",
+    "rtc_answer",
+    "rtc_ice",
+    "rtc_offer",
+    "session_revoked",
+    "state",
+    "welcome"
+  ],
+  "review_checks_lexical_only": {
+    "ttl_default_30_days_and_bounds": true,
+    "secret_exact_mode_0600": true,
+    "public_url_trims_trailing_slash": true,
+    "cookie_scope_and_attributes": true,
+    "expired_http_and_upgrade_use_auth_error": true,
+    "active_ws_expiry_reason_close": true,
+    "remoteaddr_and_account_independent_keys": true,
+    "gather_once": true,
+    "local_and_remote_ice_rounds": true,
+    "ice_round_terminal_dedup_limit": true,
+    "runtime_passes_remote_null_eoc": true,
+    "pion_default_ice_timeout": true,
+    "independent_floor_lease_unchanged": true
+  },
+  "go_has_main": true,
+  "go_has_http_handler_registration": true,
+  "server_dockerfile_exists": true,
+  "http_routes": [
+    "GET /healthz",
+    "POST /api/login",
+    "POST /api/logout",
+    "GET /api/me",
+    "GET /ws",
+    "GET /admin",
+    "GET /admin/{$}",
+    "POST /admin/api/login",
+    "GET /admin/api/session",
+    "POST /admin/api/logout",
+    "GET /admin/api/users",
+    "POST /admin/api/users",
+    "PATCH /admin/api/users/{id}",
+    "POST /admin/api/users/{id}/reset-password",
+    "POST /admin/api/users/{id}/kick",
+    "/"
+  ],
+  "admin_response_has_disabled_inversion": true,
+  "admin_patch_has_disabled_inversion": true
+}

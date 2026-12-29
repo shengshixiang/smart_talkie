@@ -1,0 +1,10 @@
+/bin/
+/data/
+/.local/
+/.init-smoke-*/
+/test-results/
+__pycache__/
+*.db
+*.db-wal
+*.db-shm
+*.test

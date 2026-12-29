@@ -1,0 +1,38 @@
+{
+  "name": "smart-talkie",
+  "services": {
+    "talkie": {
+      "image": "smart-talkie-server:${TALKIE_IMAGE_TAG:-local}",
+      "pull_policy": "never",
+      "build": { "context": "../server", "dockerfile": "Dockerfile" },
+      "restart": "unless-stopped",
+      "init": true,
+      "user": "10001:10001",
+      "stop_grace_period": "15s",
+      "ports": [
+        "127.0.0.1:17880:8080/tcp",
+        "7882:7882/udp",
+        "7881:7881/tcp"
+      ],
+      "environment": {
+        "TALKIE_HTTP_ADDR": "0.0.0.0:8080",
+        "TALKIE_DB_PATH": "/data/talkie.db",
+        "TALKIE_PUBLIC_URL": "${TALKIE_PUBLIC_URL:?Set HTTPS public URL ending in /talkie}",
+        "TALKIE_ICE_IPS": "${TALKIE_ICE_IPS:?Set actual reachable public IPv4 addresses}",
+        "TALKIE_UDP_ADDR": "0.0.0.0:7882",
+        "TALKIE_TCP_ADDR": "0.0.0.0:7881",
+        "TALKIE_ALLOW_HTTP": "false"
+      },
+      "volumes": ["talkie-data:/data"],
+      "read_only": true,
+      "tmpfs": ["/tmp:rw,noexec,nosuid,size=16m"],
+      "cap_drop": ["ALL"],
+      "security_opt": ["no-new-privileges:true"],
+      "logging": {
+        "driver": "json-file",
+        "options": { "max-size": "10m", "max-file": "3" }
+      }
+    }
+  },
+  "volumes": { "talkie-data": {} }
+}

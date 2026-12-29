@@ -1,0 +1,188 @@
+{
+  "captured_at_utc": "2026-12-29T14:56:37.621916+00:00",
+  "scope": "read-only lexical source inventory; no build, HTTP/WS, Pion or device execution",
+  "files": [
+    {
+      "path": "server/cmd/talkie/main.go",
+      "sha256": "f199fc713d177a0540935ce5b27fe992cbbd16651eda40da269c20e6c3bf04ee",
+      "lines": 138
+    },
+    {
+      "path": "server/internal/talkie/config.go",
+      "sha256": "0afc2f4d98c9687f1a65f053bafd93cd871a6550b66f4b327b4995893abbc95d",
+      "lines": 61
+    },
+    {
+      "path": "server/internal/talkie/floor.go",
+      "sha256": "b5982115ef388695ef77da0ea60ce7d034783332c4c667e21bca7114cff08ed5",
+      "lines": 129
+    },
+    {
+      "path": "server/internal/talkie/floor_test.go",
+      "sha256": "a48446de66301fcbe1049169114a541b215fcc917e4a0c68034d27ace58d3176",
+      "lines": 115
+    },
+    {
+      "path": "server/internal/talkie/http.go",
+      "sha256": "c65b56bbd33704535a898874e035782b4b0825b1f03f19bdb46d64693e578a25",
+      "lines": 488
+    },
+    {
+      "path": "server/internal/talkie/hub.go",
+      "sha256": "32d0212c7c01a6ac73cbe8287ba79a5b1327ff3bb22ebcce235f3d74a0d8b3c1",
+      "lines": 558
+    },
+    {
+      "path": "server/internal/talkie/media.go",
+      "sha256": "90faa206cff9c6a8a79a8114592cd4ef4aff4c22c6a46e5b323999c048103390",
+      "lines": 172
+    },
+    {
+      "path": "server/internal/talkie/media_test.go",
+      "sha256": "7575fcf82c4886796dff9bbfdf83b4551ea2ab6dfcbb68071c72d0e093580681",
+      "lines": 117
+    },
+    {
+      "path": "server/internal/talkie/store.go",
+      "sha256": "38e40918eeedc54c0a146477e3cbd907bbb6391bb1853c3aa770857072453a63",
+      "lines": 305
+    },
+    {
+      "path": "android/app/src/main/java/com/smarttalkie/AudioRoute.kt",
+      "sha256": "f6fa1b98fe2c136756a28c84cfb1508cb209f094197669bafa40f6e2032fdb10",
+      "lines": 68
+    },
+    {
+      "path": "android/app/src/main/java/com/smarttalkie/FloorMachine.kt",
+      "sha256": "17da992f8f4a09c4b2ec67f0028308611ce0c77be7b311c9fe4b688b271e369c",
+      "lines": 93
+    },
+    {
+      "path": "android/app/src/main/java/com/smarttalkie/LeaseClock.kt",
+      "sha256": "3a55805595fd549de37785b10468c784c9bfb3fcdd9196145f4ccdd473a748e2",
+      "lines": 14
+    },
+    {
+      "path": "android/app/src/main/java/com/smarttalkie/ListeningService.kt",
+      "sha256": "97edfd0b4295d5825581d3f2fa11fc3ef90d56cdcb4c43e154134afaa21b2eb0",
+      "lines": 74
+    },
+    {
+      "path": "android/app/src/main/java/com/smarttalkie/MainActivity.kt",
+      "sha256": "3dfcf3a2b2a3610e0c118880a2d62e40d26725e525dd6b2c57263b225686364a",
+      "lines": 295
+    },
+    {
+      "path": "android/app/src/main/java/com/smarttalkie/Protocol.kt",
+      "sha256": "dac4338923e2836a6aa2d9bf3c87203d6272e12154981e706d0f174a68725271",
+      "lines": 43
+    },
+    {
+      "path": "android/app/src/main/java/com/smarttalkie/RtcAudio.kt",
+      "sha256": "7802341b76f376274b7238ceb9112434043858e61a93bcae9e79031fb3c10785",
+      "lines": 179
+    },
+    {
+      "path": "android/app/src/main/java/com/smarttalkie/ServerAddress.kt",
+      "sha256": "0e1963e551300811bef4cace807a513dd4a3238f3a57f5753168f72e769756ff",
+      "lines": 21
+    },
+    {
+      "path": "android/app/src/main/java/com/smarttalkie/SessionStore.kt",
+      "sha256": "91186f3c43eb007ce7c6c37066cae4788752532e3cab8aa805591eb38a6627f2",
+      "lines": 43
+    },
+    {
+      "path": "android/app/src/main/java/com/smarttalkie/TalkieRuntime.kt",
+      "sha256": "753a8eced1babe90cdd34fe3e856e0ca0d34257749cc43a6fd864d6b7dac3a91",
+      "lines": 416
+    },
+    {
+      "path": "server/internal/talkie/admin.html",
+      "sha256": "adaaa20fc966329f87e29c8dcd7d0f3ff5827b5be570c49666464c150b7d345f",
+      "lines": 29
+    },
+    {
+      "path": "server/Dockerfile",
+      "sha256": "fe2fdbc531fed0f07f63cb624d0a9a58b08f68109d1bfd89cf744b92d5a3ec85",
+      "lines": 17
+    }
+  ],
+  "go_inbound_case_strings": [
+    "busy",
+    "client_state",
+    "floor_cancel",
+    "floor_release",
+    "floor_request",
+    "invalid_request",
+    "no_listeners",
+    "ping",
+    "rtc_ice",
+    "rtc_offer",
+    "stale_request"
+  ],
+  "go_outbound_types": [
+    "error",
+    "floor_cancelled",
+    "floor_denied",
+    "floor_granted",
+    "floor_revoked",
+    "pong",
+    "rtc_answer",
+    "rtc_ice",
+    "session_revoked",
+    "state",
+    "welcome"
+  ],
+  "android_outbound_types": [
+    "client_state",
+    "floor_cancel",
+    "floor_release",
+    "floor_request",
+    "ping",
+    "rtc_ice",
+    "rtc_offer"
+  ],
+  "android_inbound_branch_strings": [
+    "BUSY",
+    "DISABLED",
+    "KICKED",
+    "NO_LISTENERS",
+    "PASSWORD_RESET",
+    "REPLACED",
+    "error",
+    "floor_cancelled",
+    "floor_denied",
+    "floor_granted",
+    "floor_revoked",
+    "pong",
+    "rtc_answer",
+    "rtc_ice",
+    "session_revoked",
+    "state",
+    "welcome"
+  ],
+  "go_has_main": true,
+  "go_has_http_handler_registration": true,
+  "server_dockerfile_exists": true,
+  "http_routes": [
+    "GET /healthz",
+    "POST /api/login",
+    "POST /api/logout",
+    "GET /api/me",
+    "GET /ws",
+    "GET /admin",
+    "GET /admin/{$}",
+    "POST /admin/api/login",
+    "GET /admin/api/session",
+    "POST /admin/api/logout",
+    "GET /admin/api/users",
+    "POST /admin/api/users",
+    "PATCH /admin/api/users/{id}",
+    "POST /admin/api/users/{id}/reset-password",
+    "POST /admin/api/users/{id}/kick",
+    "/"
+  ],
+  "admin_response_has_disabled_inversion": true,
+  "admin_patch_has_disabled_inversion": true
+}

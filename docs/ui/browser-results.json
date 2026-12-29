@@ -1,0 +1,82 @@
+{
+  "kind": "synthetic DOM regression",
+  "results": [
+    {
+      "name": "waiting does not open microphone",
+      "passed": true
+    },
+    {
+      "name": "grant and vibration confirmation enable simulated mic",
+      "passed": true
+    },
+    {
+      "name": "keyup closes mic synchronously",
+      "passed": true
+    },
+    {
+      "name": "late grant after early release is discarded",
+      "passed": true
+    },
+    {
+      "name": "synthetic touch pointercancel invalidates pending grant",
+      "passed": true
+    },
+    {
+      "name": "blur invalidates pending grant",
+      "passed": true
+    },
+    {
+      "name": "lock keeps listening but closes mic",
+      "passed": true
+    },
+    {
+      "name": "underlying app inert on lock",
+      "passed": true
+    },
+    {
+      "name": "notification stop clears listening intent",
+      "passed": true
+    },
+    {
+      "name": "unlock does not resume speech",
+      "passed": true
+    },
+    {
+      "name": "disconnect closes mic",
+      "passed": true
+    },
+    {
+      "name": "reconnect preserves listening only",
+      "passed": true
+    },
+    {
+      "name": "busy blocks speech",
+      "passed": true
+    },
+    {
+      "name": "silent blocks speech",
+      "passed": true
+    },
+    {
+      "name": "none blocks speech",
+      "passed": true
+    },
+    {
+      "name": "permission blocks speech",
+      "passed": true
+    },
+    {
+      "name": "disabled blocks speech",
+      "passed": true
+    },
+    {
+      "name": "revoked blocks speech",
+      "passed": true
+    },
+    {
+      "name": "interrupt blocks speech",
+      "passed": true
+    }
+  ],
+  "count": 19
+}

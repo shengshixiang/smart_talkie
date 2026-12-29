@@ -1,0 +1,10 @@
+data
+bin
+*.db*
+*.test
+coverage*
+secrets
+.local
+__pycache__
+test-results
+.init-smoke-*
