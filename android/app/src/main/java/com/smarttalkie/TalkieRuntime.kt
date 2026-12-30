@@ -10,6 +10,7 @@ import android.os.Vibrator
 import android.util.Log
 import android.media.AudioManager
 import android.media.ToneGenerator
+import android.widget.Toast
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,6 +30,7 @@ import kotlin.random.Random
 data class Member(val id: String, val name: String, val listening: Boolean, val ready: Boolean)
 data class TalkieState(
     val session: Session? = null, val loggingIn: Boolean = false,
+    val overlay: OverlayOptions = OverlayOptions(),
     val retryAfterSeconds: Int = 0,
     val listening: Boolean = false, val foreground: Boolean = false,
     val connected: Boolean = false, val mediaReady: Boolean = false,
@@ -63,7 +65,8 @@ class TalkieRuntime(private val app: Application) {
     }
     private val http = OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
         .connectTimeout(8, TimeUnit.SECONDS).readTimeout(10, TimeUnit.SECONDS).build()
-    private val mutable = MutableStateFlow(TalkieState(session = store.load()))
+    private val overlayPrefs = OverlayPreferences(app)
+    private val mutable = MutableStateFlow(TalkieState(session = store.load(), overlay = overlayPrefs.read()))
     val state = mutable.asStateFlow()
     private var socket: WebSocket? = null
     private var rtc: RtcAudio? = null
@@ -88,6 +91,24 @@ class TalkieRuntime(private val app: Application) {
     private val pings = linkedMapOf<Long, Ping>()
     var service: ListeningService? = null
     private val floor = FloorMachine(::effect, ::diagnostic)
+    private val interaction = PttInteraction(floor, ::clientState)
+    private var activityStarted = false
+    private var focusedWindow = false
+    private var unlocked = false
+    private var pendingEnable = false
+    private var lastEnvironmentCheck = 0L
+    private val surface = lazy {
+        OverlayWindow(app, object : OverlayActions {
+            override fun press(): String? = overlayPress()
+            override fun release(requestId: String, reason: String) {
+                interaction.release(requestId, reason, overlay = true)
+                publish()
+            }
+            override fun close() = setOverlayEnabled(false)
+            override fun unavailable() = overlayUnavailable()
+        })
+    }
+    private var rendered: Pair<OverlayOptions, OverlayFrame>? = null
     private val audio = AudioRoute(app, { focused ->
         floor.environment(audioFocus = focused)
         rtc?.setPlayout(focused)
@@ -106,6 +127,11 @@ class TalkieRuntime(private val app: Application) {
                 delay(if (state.value.listening) 100 else 1000)
                 val now = SystemClock.elapsedRealtime()
                 mutable.update { it.copy(retryAfterSeconds = ((loginRetryUntil - now + 999) / 1000).toInt().coerceAtLeast(0)) }
+                if (state.value.listening && (floor.requestId != null ||
+                        (state.value.overlay.enabled && now - lastEnvironmentCheck >= 1000))) {
+                    lastEnvironmentCheck = now
+                    checkEnvironment()
+                }
                 val wasTalking = floor.transmitting
                 floor.tick(now)
                 if (wasTalking && !floor.transmitting) mutable.update { it.copy(notice = "本次发言已结束，请松手后重试") }
@@ -124,15 +150,136 @@ class TalkieRuntime(private val app: Application) {
     }
 
     fun setServerInput(value: String) { if (BuildConfig.DEBUG && state.value.session == null) mutable.update { it.copy(serverInput = value) } }
-    fun permissionChanged() {
-        val granted = ContextCompat.checkSelfPermission(app, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-        floor.environment(permission = granted); mutable.update { it.copy(permission = granted) }; publish()
+    private fun canRecord() =
+        ContextCompat.checkSelfPermission(app, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+
+    private fun checkEnvironment() {
+        unlocked = InteractionMonitor.unlocked(app)
+        val granted = canRecord()
+        if (floor.permission != granted) floor.environment(permission = granted)
+        if (state.value.permission != granted) mutable.update { it.copy(permission = granted) }
+        if (state.value.overlay.enabled && (!granted || !InteractionMonitor.overlayAllowed(app))) {
+            setOverlayEnabled(false)
+            notice("悬浮按钮权限已失效，请在应用内重新开启")
+        }
+    }
+
+    fun permissionChanged() = interactionChanged(false)
+    fun interactionChanged(screenOff: Boolean) {
+        if (screenOff) {
+            unlocked = false
+            floor.end("SCREEN_OFF")
+        } else checkEnvironment()
+        publish()
+    }
+    fun activityVisible(visible: Boolean) {
+        activityStarted = visible
+        if (!visible) focusedWindow = false
+        interactionChanged(false)
+    }
+    fun windowFocus(hasFocus: Boolean) {
+        focusedWindow = hasFocus
+        if (!hasFocus && !interaction.overlayActive) floor.end("WINDOW_FOCUS_LOST")
+        interactionChanged(false)
     }
     fun foreground(visible: Boolean) {
         diagnostic("lifecycle foreground=$visible")
-        permissionChanged()
-        floor.environment(foreground = visible)
-        mutable.update { it.copy(foreground = visible) }; clientState(); publish()
+        mutable.update { it.copy(foreground = visible) }
+        checkEnvironment()
+        if (visible && pendingEnable) setOverlayEnabled(true)
+        if (visible && state.value.listening && state.value.overlay.enabled) armOverlay()
+        publish()
+    }
+    private val activityReady get() = activityStarted && state.value.foreground && focusedWindow && unlocked
+    private val overlayVisible get() = state.value.run {
+        !activityStarted && !foreground && unlocked && listening && session != null && overlay.enabled &&
+            permission && service?.overlayArmed == true
+    }
+    private fun heldOverlay() = overlayVisible && surface.isInitialized() && surface.value.isHeldAndVisible()
+    private fun syncInteraction() = interaction.sync(activityReady, interaction.overlayActive && heldOverlay())
+
+    private fun saveOverlay(options: OverlayOptions) {
+        overlayPrefs.save(options)
+        mutable.update { it.copy(overlay = options) }
+    }
+    fun updateOverlayOptions(options: OverlayOptions) {
+        saveOverlay(options.copy(enabled = state.value.overlay.enabled, idleOpacity = options.idleOpacity.coerceIn(.1f, 1f)))
+        publish()
+    }
+    fun resetOverlayPosition() {
+        try { surface.value.resetPosition() } catch (_: RuntimeException) { overlayUnavailable() }
+    }
+    fun setOverlayEnabled(enabled: Boolean) {
+        pendingEnable = false
+        if (enabled) {
+            if (state.value.session == null || !canRecord() || !InteractionMonitor.overlayAllowed(app)) {
+                notice("请先允许麦克风和悬浮窗权限")
+                return
+            }
+            // ActivityResult can arrive before onResume. Never launch a service from the settings screen.
+            if (!state.value.foreground) { pendingEnable = true; return }
+            checkEnvironment()
+            saveOverlay(state.value.overlay.copy(enabled = true))
+            if (state.value.listening) armOverlay() else startListening()
+        } else {
+            if (interaction.overlayActive) interaction.release(null, "OVERLAY_DISABLED", overlay = true)
+            saveOverlay(state.value.overlay.copy(enabled = false))
+            service?.armOverlay(false)
+        }
+        publish()
+    }
+    private fun armOverlay() {
+        if (!state.value.overlay.enabled || !state.value.foreground) return
+        if (service?.armOverlay(true) != true) {
+            setOverlayEnabled(false)
+            overlayHint("系统限制了悬浮发言，请回到应用按住说话")
+        }
+    }
+    private fun overlayHint(message: String) {
+        notice(message)
+        Toast.makeText(app, message, Toast.LENGTH_SHORT).show()
+    }
+    private fun overlayUnavailable() {
+        setOverlayEnabled(false)
+        overlayHint("系统无法显示悬浮按钮，请回到应用检查权限")
+    }
+    private fun renderOverlay() {
+        if (!overlayVisible) {
+            if (rendered != null) {
+                rendered = null
+                if (surface.isInitialized()) surface.value.hide()
+            }
+            return
+        }
+        val mode = when {
+            !floor.connected || !floor.mediaReady || !floor.audioFocus -> OverlayMode.OFFLINE
+            floor.transmitting -> OverlayMode.TALKING
+            floor.requestId != null -> OverlayMode.REQUESTING
+            floor.busy -> OverlayMode.RECEIVING
+            floor.listeners == 0 -> OverlayMode.NO_LISTENERS
+            else -> OverlayMode.READY
+        }
+        val options = state.value.overlay
+        val frame = OverlayFrame(mode, state.value.secondsLeft)
+        if (rendered?.first == options && rendered?.second == frame) return
+        rendered = options to frame
+        // A vendor may reject window-context creation before the surface can signal unavailable().
+        try { surface.value.show(options, frame) } catch (_: RuntimeException) { overlayUnavailable() }
+    }
+
+    private fun overlayPress(): String? {
+        checkEnvironment()
+        if (!heldOverlay()) return null
+        if (floor.busy) { busyTone(); return null }
+        val id = UUID.randomUUID().toString()
+        requestAt = SystemClock.elapsedRealtime()
+        if (!interaction.pressOverlay(id, heldOverlay())) {
+            syncInteraction()
+            return null
+        }
+        diagnostic("overlay_request request_id=$id")
+        publish()
+        return id
     }
     fun notice(message: String) { mutable.update { it.copy(notice = message) } }
     fun refreshAudioRoute() { audio.refresh() }
@@ -179,7 +326,8 @@ class TalkieRuntime(private val app: Application) {
     fun logout() {
         val session = state.value.session
         stopListening()
-        store.clear(); mutable.update { TalkieState(serverInput = it.serverInput, foreground = it.foreground, notice = "已退出当前账号") }
+        store.clear(); mutable.update { TalkieState(serverInput = it.serverInput, foreground = it.foreground,
+            overlay = it.overlay, permission = it.permission, notice = "已退出当前账号") }
         if (session != null) scope.launch(Dispatchers.IO) {
             runCatching {
                 http.newCall(Request.Builder().url(ServerAddress(session.server, BuildConfig.DEBUG).http("api/logout"))
@@ -191,13 +339,18 @@ class TalkieRuntime(private val app: Application) {
     fun startListening() {
         if (state.value.session == null || !state.value.foreground || state.value.listening) return
         runCatching { ContextCompat.startForegroundService(app, Intent(app, ListeningService::class.java)) }
-            .onFailure { notice("无法开启收听，请回到应用前台重试") }
+            .onFailure {
+                if (state.value.overlay.enabled) setOverlayEnabled(false)
+                notice("无法开启收听，请回到应用前台重试")
+            }
     }
     fun serviceStarted() {
         if (state.value.listening) return
         if (state.value.session == null) { service?.stopSelf(); return }
         mutable.update { it.copy(listening = true, notice = "正在连接家庭频道…") }
         floor.environment(listening = true)
+        checkEnvironment()
+        armOverlay()
         audio.start(); connect()
     }
     fun stopListening() {
@@ -205,7 +358,9 @@ class TalkieRuntime(private val app: Application) {
         app.stopService(Intent(app, ListeningService::class.java))
     }
     fun shutdownListening() {
+        pendingEnable = false
         floor.environment(listening = false)
+        syncInteraction()
         clientState()
         mutable.update { it.copy(listening = false, connected = false, mediaReady = false,
             members = emptyList(), holderId = null, notice = "收听已停止") }
@@ -215,7 +370,7 @@ class TalkieRuntime(private val app: Application) {
     }
     fun press(): String? {
         permissionChanged()
-        if (!floor.canRequest) { diagnostic("press_ignored"); return null }
+        if (!activityReady || !floor.canRequest) { diagnostic("press_ignored"); return null }
         requestAt = SystemClock.elapsedRealtime()
         val id = UUID.randomUUID().toString()
         floor.press(id); publish()
@@ -223,24 +378,42 @@ class TalkieRuntime(private val app: Application) {
     }
     fun release(reason: String = "USER_RELEASE", request: String? = null) {
         if (request != null && request != floor.requestId) { diagnostic("gesture_release_ignored request_id=$request"); return }
-        floor.end(reason); publish()
+        interaction.release(request, reason, overlay = false); publish()
     }
 
+    private fun busyTone() {
+        runCatching {
+            val tone = ToneGenerator(AudioManager.STREAM_VOICE_CALL, 35)
+            tone.startTone(ToneGenerator.TONE_PROP_NACK, 90)
+            scope.launch { delay(150); tone.release() }
+        }
+    }
     private fun effect(effect: FloorMachine.Effect) {
         when (effect) {
             is FloorMachine.Effect.StopCapture -> { rtc?.setCapture(false); service?.microphone(false) }
             is FloorMachine.Effect.StartCapture -> {
-                // A foreground microphone FGS type is added only during an authorized foreground gesture.
-                if (!state.value.foreground || !serviceMicrophone()) {
-                    scope.launch { floor.end("CAPTURE_START_FAILED"); notice("麦克风无法启动，请检查权限并重试"); publish() }
+                val overlay = interaction.overlayActive
+                val visible = if (overlay) heldOverlay() && InteractionMonitor.overlayAllowed(app) else activityReady
+                if (!visible || !InteractionMonitor.unlocked(app) || !canRecord() || rtc == null || !serviceMicrophone()) {
+                    floor.end("CAPTURE_START_FAILED")
+                    if (overlay) overlayHint("无法启动麦克风，请回到应用按住说话")
+                    else notice("麦克风无法启动，请检查权限并重试")
                 } else rtc?.setCapture(true)
             }
             is FloorMachine.Effect.Confirm -> {
-                app.getSystemService(Vibrator::class.java).vibrate(VibrationEffect.createOneShot(35, VibrationEffect.DEFAULT_AMPLITUDE))
+                val vibrate = !interaction.overlayActive || state.value.overlay.vibrate
+                if (vibrate) runCatching {
+                    app.getSystemService(Vibrator::class.java).vibrate(VibrationEffect.createOneShot(35, VibrationEffect.DEFAULT_AMPLITUDE))
+                }
                 val current = generation
                 scope.launch {
-                    delay(40)
-                    if (current == generation) { floor.confirmed(effect.floorId, SystemClock.elapsedRealtime()); publish() }
+                    if (vibrate) delay(40)
+                    if (current == generation && floor.floorId == effect.floorId) {
+                        checkEnvironment()
+                        syncInteraction()
+                        floor.confirmed(effect.floorId, SystemClock.elapsedRealtime())
+                        publish()
+                    }
                 }
             }
             is FloorMachine.Effect.Request -> send("floor_request") { put("request_id", effect.requestId) }
@@ -250,11 +423,13 @@ class TalkieRuntime(private val app: Application) {
     }
     private fun serviceMicrophone() = runCatching { service?.microphone(true) == true }.getOrDefault(false)
     private fun publish() {
+        syncInteraction()
         val remaining = if (floor.transmitting) ((floor.talkUntil - SystemClock.elapsedRealtime() + 999) / 1000).toInt().coerceAtLeast(0) else 60
         mutable.update { it.copy(connected = floor.connected, mediaReady = floor.mediaReady,
             requesting = floor.requestId != null && !floor.transmitting, transmitting = floor.transmitting,
-            canPress = floor.canRequest, secondsLeft = remaining,
+            canPress = activityReady && floor.canRequest, secondsLeft = remaining,
             receiving = it.holderId != null && it.holderId != it.session?.userId && SystemClock.elapsedRealtime() < receivingUntil) }
+        renderOverlay()
     }
     private fun send(type: String, body: JSONObject.() -> Unit = {}) {
         socket?.send(Protocol.frame(type, body).toString())
@@ -390,6 +565,8 @@ class TalkieRuntime(private val app: Application) {
                 }
             }
             "floor_granted" -> {
+                checkEnvironment()
+                syncInteraction()
                 floor.grant(o.getString("request_id"), o.getString("lease_id"), now,
                     localDeadline(o.getLong("lease_expires_at_ms"), now, 2500),
                     localDeadline(o.getLong("talk_deadline_ms"), now, 60_000))
@@ -398,11 +575,7 @@ class TalkieRuntime(private val app: Application) {
             "floor_denied" -> {
                 val matched = o.getString("request_id") == floor.requestId
                 floor.denied(o.getString("request_id"))
-                if (matched && o.getString("code") == "BUSY") runCatching {
-                    val tone = ToneGenerator(AudioManager.STREAM_VOICE_CALL, 35)
-                    tone.startTone(ToneGenerator.TONE_PROP_NACK, 90)
-                    scope.launch { delay(150); tone.release() }
-                }
+                if (matched && o.getString("code") == "BUSY") busyTone()
                 if (matched) notice(when (o.getString("code")) {
                     "BUSY" -> "家人正在讲话，请松手后再试"
                     "NO_LISTENERS" -> "暂无其他家人收听"

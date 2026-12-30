@@ -57,11 +57,13 @@ class MainActivity : ComponentActivity() {
         if (BuildConfig.DEBUG) intent.getStringExtra("server_url")?.let(runtime::setServerInput)
         setContent { TalkieScreen(runtime) }
     }
+    override fun onStart() { super.onStart(); runtime.activityVisible(true) }
+    override fun onStop() { runtime.activityVisible(false); super.onStop() }
     override fun onResume() { super.onResume(); runtime.foreground(true) }
     override fun onPause() { runtime.foreground(false); super.onPause() }
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (!hasFocus) runtime.release("WINDOW_FOCUS_LOST")
+        runtime.windowFocus(hasFocus)
     }
 }
 
@@ -81,6 +83,11 @@ private fun TalkieScreen(runtime: TalkieRuntime) {
     val session = state.session
     val context = LocalContext.current
     var settings by rememberSaveable { mutableStateOf(false) }
+    var overlaySettings by rememberSaveable { mutableStateOf(false) }
+    val overlayPermission = rememberOverlaySettingsPermissions(runtime)
+    LaunchedEffect(session) {
+        if (session == null) { settings = false; overlaySettings = false }
+    }
     val microphone = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         runtime.permissionChanged()
         runtime.notice(if (it) "麦克风已允许，请重新按住说话" else "未允许麦克风，仍可收听家人")
@@ -146,7 +153,7 @@ private fun TalkieScreen(runtime: TalkieRuntime) {
                         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text("收听家人", fontWeight = FontWeight.SemiBold)
-                                Text(if (state.listening) "锁屏仅收听，回复请回到应用" else "需要你主动开启", fontSize = 11.sp, color = Muted)
+                                Text(if (state.listening) "锁屏仅收听；桌面按钮可单独开启" else "需要你主动开启", fontSize = 11.sp, color = Muted)
                             }
                             Switch(state.listening, onCheckedChange = { enabled ->
                                 if (enabled) {
@@ -162,6 +169,8 @@ private fun TalkieScreen(runtime: TalkieRuntime) {
                             }, modifier = Modifier.testTag("listen_switch").semantics { contentDescription = "收听家人" })
                         }
                     }
+                    Spacer(Modifier.height(12.dp))
+                    OverlaySettingsEntry(state.overlay, overlayPermission, onSettings = { overlaySettings = true })
                     Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(state.route, fontSize = 11.sp, color = Muted)
                         Text(if (state.transmitting) "麦克风已开启" else "麦克风已关闭", fontSize = 11.sp, color = if (state.transmitting) Red else Muted)
@@ -176,9 +185,16 @@ private fun TalkieScreen(runtime: TalkieRuntime) {
                 title = { Text("收听与隐私") }, text = { Column {
                     Text("当前账号：${session.displayName}")
                     Spacer(Modifier.height(12.dp))
-                    Text("${session.server}\n\n默认扬声器，接入耳机后切换。切换应用、锁屏、来电或断线会停止发言；恢复后只收听。\n\n不保存录音。家庭 VPS 是可信转发节点，能够接触语音内容。", fontSize = 13.sp)
+                    Text("${session.server}\n\n默认扬声器，接入耳机后切换。切换应用、锁屏、来电或断线会停止当前发言；恢复后只收听。桌面按钮开启后，在允许显示的其他应用上需重新按住才能发言。\n\n不保存录音。家庭 VPS 是可信转发节点，能够接触语音内容。", fontSize = 13.sp)
+                    TextButton(onClick = { settings = false; overlaySettings = true }) { Text("桌面悬浮按钮设置") }
                 } }, confirmButton = { TextButton(onClick = { settings = false }) { Text("知道了") } },
                 dismissButton = { TextButton(onClick = { settings = false; runtime.logout() }, modifier = Modifier.testTag("logout_button")) { Text("退出账号", color = Red) } })
+            if (overlaySettings && session != null) OverlaySettingsDialog(
+                options = state.overlay, permissions = overlayPermission,
+                onOptionsChange = { runtime.updateOverlayOptions(it) },
+                onResetPosition = runtime::resetOverlayPosition,
+                onDismiss = { overlaySettings = false }
+            )
         }
     }
 }

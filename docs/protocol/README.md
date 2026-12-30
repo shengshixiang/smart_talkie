@@ -182,6 +182,8 @@ IP仅取后端连接的 `RemoteAddr`，不信任 `Forwarded`、`X-Forwarded-For`
 
 `members` 只含当前有效在线 WS；`listening` 为用户启用收听，`rtc_ready` 为服务端确认 WebRTC 已连通且客户端报告音频可接收。可用听众必须两者均真且不是自己，心跳有效。后台收听仍为有效听众，foreground 只约束发言者。
 
+Android 0.2.0 的 `foreground` 表示当前可交互的发言资格。应用内需界面处于前台且有窗口焦点。离开应用后，只有亮屏、解锁、悬浮按钮实际可见且用户主动按住时，才能临时获得资格。申请前先发 `client_state.foreground=true`，取消或停采释放后撤回临时资格。普通后台、锁屏、仅显示悬浮按钮、拖动及重连均不能获得资格。详见[悬浮交互与 v1 时序](OVERLAY_V1.md)。
+
 客户端 → 服务端：
 
 ```json

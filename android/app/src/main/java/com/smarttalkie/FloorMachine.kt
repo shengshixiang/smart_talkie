@@ -29,8 +29,9 @@ class FloorMachine(private val effects: (Effect) -> Unit, private val trace: (St
     var talkUntil = 0L; private set
     private var capturing = false
     val transmitting get() = capturing
-    val canRequest get() = listening && foreground && connected && mediaReady && audioFocus &&
+    val channelAvailable get() = listening && connected && mediaReady && audioFocus &&
         permission && listeners > 0 && !busy && requestId == null
+    val canRequest get() = foreground && channelAvailable
 
     fun environment(
         listening: Boolean = this.listening, foreground: Boolean = this.foreground,
@@ -46,7 +47,7 @@ class FloorMachine(private val effects: (Effect) -> Unit, private val trace: (St
             !mediaReady -> "MEDIA_LOST"; !audioFocus -> "AUDIO_FOCUS_LOST"; !permission -> "PERMISSION_LOST"
             listeners < 1 -> "NO_LISTENERS"; else -> null
         }
-        if (reason != null) end(reason)
+        if (reason != null && (requestId != null || capturing)) end(reason)
     }
 
     fun press(id: String) {
