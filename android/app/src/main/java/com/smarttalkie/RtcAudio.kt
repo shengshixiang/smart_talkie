@@ -12,6 +12,8 @@ import org.webrtc.audio.JavaAudioDeviceModule
  */
 class RtcAudio(
     context: Context,
+    val hasSender: Boolean,
+    private val microphoneFailed: () -> Unit,
     private val offer: (String) -> Unit,
     private val candidate: (IceCandidate?) -> Unit,
     private val ready: (Boolean) -> Unit,
@@ -27,8 +29,8 @@ class RtcAudio(
         if (c != null) addRemote(c)
     }
     private val factory: PeerConnectionFactory
-    private val source: AudioSource
-    private val track: AudioTrack
+    private var source: AudioSource? = null
+    private var track: AudioTrack? = null
     private val pc: PeerConnection
     private var capture = false
 
@@ -38,9 +40,9 @@ class RtcAudio(
                 override fun onWebRtcAudioRecordStart() { if (BuildConfig.DEBUG) Log.i(TAG, "microphone_started") }
                 override fun onWebRtcAudioRecordStop() { if (BuildConfig.DEBUG) Log.i(TAG, "microphone_stopped") }
             }).setAudioRecordErrorCallback(object : JavaAudioDeviceModule.AudioRecordErrorCallback {
-                override fun onWebRtcAudioRecordInitError(s: String) = postFailure()
-                override fun onWebRtcAudioRecordStartError(c: JavaAudioDeviceModule.AudioRecordStartErrorCode, s: String) = postFailure()
-                override fun onWebRtcAudioRecordError(s: String) = postFailure()
+                override fun onWebRtcAudioRecordInitError(s: String) = recordError("init")
+                override fun onWebRtcAudioRecordStartError(c: JavaAudioDeviceModule.AudioRecordStartErrorCode, s: String) = recordError("start")
+                override fun onWebRtcAudioRecordError(s: String) = recordError("capture")
             }).createAudioDeviceModule()
         factory = PeerConnectionFactory.builder().setAudioDeviceModule(adm).createPeerConnectionFactory()
         adm.release()
@@ -81,18 +83,44 @@ class RtcAudio(
         }))
         pc.setAudioRecording(false)
         pc.setAudioPlayout(true)
-        source = factory.createAudioSource(MediaConstraints().apply {
+    }
+
+    private fun recordError(stage: String) {
+        handler.post {
+            if (closed) return@post
+            if (BuildConfig.DEBUG) Log.w(TAG, "microphone_error stage=$stage sender=$hasSender")
+            if (hasSender) microphoneFailed()
+        }
+    }
+
+    private fun addSender() {
+        val input = factory.createAudioSource(MediaConstraints().apply {
             mandatory.add(MediaConstraints.KeyValuePair("googEchoCancellation", "true"))
             mandatory.add(MediaConstraints.KeyValuePair("googNoiseSuppression", "true"))
         })
-        track = factory.createAudioTrack("talkie-audio", source).apply { setEnabled(false) }
-        val sender = pc.addTrack(track, listOf("talkie"))
+        source = input
+        val local = factory.createAudioTrack("talkie-audio", input)
+        track = local
+        local.setEnabled(false)
+        val sender = pc.addTrack(local, listOf("talkie"))
         val parameters = sender.parameters
         parameters.encodings.forEach { it.maxBitrateBps = 20_000 }
         sender.setParameters(parameters)
     }
 
     fun negotiate() {
+        if (hasSender) {
+            try {
+                addSender()
+            } catch (_: RuntimeException) {
+                recordError("track")
+                return
+            }
+        } else {
+            // Muting a sendrecv track still initializes AudioRecord on some devices.
+            pc.addTransceiver(MediaStreamTrack.MediaType.MEDIA_TYPE_AUDIO,
+                RtpTransceiver.RtpTransceiverInit(RtpTransceiver.RtpTransceiverDirection.RECV_ONLY))
+        }
         pc.createOffer(object : Sdp() {
             override fun onCreateSuccess(sdp: SessionDescription) {
                 handler.post {
@@ -126,12 +154,19 @@ class RtcAudio(
     private fun addRemote(c: IceCandidate) { if (!pc.addIceCandidate(c)) postFailure() }
     fun setCapture(enabled: Boolean) {
         if (closed || capture == enabled) return
+        val local = track ?: return
         if (enabled) {
-            track.setEnabled(true)
-            pc.setAudioRecording(true)
+            try {
+                check(local.setEnabled(true))
+                pc.setAudioRecording(true)
+            } catch (_: RuntimeException) {
+                local.setEnabled(false)
+                recordError("start")
+                return
+            }
         } else {
             pc.setAudioRecording(false)
-            track.setEnabled(false)
+            local.setEnabled(false)
         }
         capture = enabled
     }
@@ -156,7 +191,7 @@ class RtcAudio(
     fun close() {
         if (closed) return
         setCapture(false); closed = true
-        pc.close(); pc.dispose(); track.dispose(); source.dispose(); factory.dispose()
+        pc.close(); pc.dispose(); track?.dispose(); source?.dispose(); factory.dispose()
         localIce.close(); remoteIce.close()
     }
     private fun postFailure() { handler.post { if (!closed) failed() } }

@@ -66,27 +66,37 @@ class Phone:
     def wake(self):
         self.shell("input keyevent WAKEUP; wm dismiss-keyguard")
 
-    def prepare(self, user, folder):
+    def launch(self, *, microphone=True):
         self.wake()
         self.shell("am", "force-stop", PACKAGE)
         self.adb("install", "-r", str(APK))
         self.shell("pm", "clear", PACKAGE)
-        for permission in ("RECORD_AUDIO", "POST_NOTIFICATIONS", "BLUETOOTH_CONNECT"):
+        permissions = ["POST_NOTIFICATIONS", "BLUETOOTH_CONNECT"]
+        if microphone:
+            permissions.append("RECORD_AUDIO")
+        for permission in permissions:
             self.shell("pm", "grant", PACKAGE, "android.permission." + permission)
         self.shell("am", "start", "-W", "-n", PACKAGE + "/com.smarttalkie.MainActivity",
                    "--es", "server_url", ADDRESS)
         self.pid = self.shell("pidof", PACKAGE)
+
+    def login(self, user, folder, start_tag="listen_switch"):
         password = (folder / (user + ".password")).read_text().strip()
         for tag, value in (("username", user), ("password", password)):
             x, y = self.find(tag)
             # Use stdin for the ephemeral password. Never put it in process arguments.
-            self.adb("shell", "-T", input=f"input tap {x} {y}\nsleep 0.2\n"
-                     f"input text {value}\nsleep 0.2\ninput keyevent BACK\n")
+            self.adb("shell", "-T", input=f"input tap {x} {y}\nsleep 0.6\n"
+                     f"input text {value}\nsleep 0.3\n"
+                     "if dumpsys input_method | grep -F mInputShown=true >/dev/null; then input keyevent BACK; fi\n")
             time.sleep(0.4)
         self.shell("input", "tap", *self.find("login_button"))
-        self.shell("input", "tap", *self.find("listen_switch"))
+        self.shell("input", "tap", *self.find(start_tag))
         self.ptt = self.find("ptt_button")
         print(f"{self.serial} logged in as {user}, listening requested", flush=True)
+
+    def prepare(self, user, folder, *, microphone=True, start_tag="listen_switch"):
+        self.launch(microphone=microphone)
+        self.login(user, folder, start_tag)
 
     def screenshot(self, state):
         folder = ROOT / "artifacts"
@@ -285,6 +295,7 @@ def run(extended=False, races=1, profile=False):
             phones[0].screenshot("ready")
             round_trip(phones, [0])
             round_trip(phones, [1])
+            listener = measure(phones)[2]
             phones[2].shell("input keyevent SLEEP")
             time.sleep(2)
             if "mWakefulness=Asleep" not in phones[2].shell("dumpsys power"):
@@ -292,6 +303,10 @@ def run(extended=False, races=1, profile=False):
             for index in range(races):
                 print(f"Contention {index + 1}/{races}", flush=True)
                 round_trip(phones, [0, 1])
+            screen_off = measure(phones)[2]
+            if (screen_off.connection != listener.connection or screen_off.received <= listener.received
+                    or "media_switch" in phones[2].logs()):
+                raise RuntimeError("Screen-off listener changed media direction or lost audio")
             if extended:
                 hold_to_limit(phones)
                 round_trip(phones, [1])

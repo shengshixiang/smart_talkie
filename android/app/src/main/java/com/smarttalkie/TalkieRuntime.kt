@@ -2,6 +2,7 @@ package com.smarttalkie
 
 import android.Manifest
 import android.app.Application
+import android.app.AppOpsManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.SystemClock
@@ -35,11 +36,12 @@ data class TalkieState(
     val listening: Boolean = false, val foreground: Boolean = false,
     val connected: Boolean = false, val mediaReady: Boolean = false,
     val focus: Boolean = false, val permission: Boolean = false,
+    val micUnavailable: Boolean = false, val reconnecting: Boolean = false,
     val members: List<Member> = emptyList(), val holderId: String? = null,
     val requesting: Boolean = false, val transmitting: Boolean = false,
     val canPress: Boolean = false, val secondsLeft: Int = 60,
     val receiving: Boolean = false,
-    val route: String = "扬声器", val notice: String = "先开启收听，与家人连上线",
+    val route: String = "扬声器", val notice: String = "",
     val serverInput: String = BuildConfig.DEFAULT_SERVER,
 )
 
@@ -91,6 +93,9 @@ class TalkieRuntime(private val app: Application) {
     private val pings = linkedMapOf<Long, Ping>()
     var service: ListeningService? = null
     private val floor = FloorMachine(::effect, ::diagnostic)
+    private val mic = MicrophonePolicy()
+    private val appOps = app.getSystemService(AppOpsManager::class.java)
+    private var playoutTailUntil = 0L
     private val interaction = PttInteraction(floor, ::clientState)
     private var activityStarted = false
     private var focusedWindow = false
@@ -112,7 +117,7 @@ class TalkieRuntime(private val app: Application) {
     private val audio = AudioRoute(app, { focused ->
         floor.environment(audioFocus = focused)
         rtc?.setPlayout(focused)
-        mutable.update { it.copy(focus = focused, notice = if (focused) "收听中，按住大按钮说话" else "系统音频中断，已停止发言") }
+        mutable.update { it.copy(focus = focused, notice = if (focused || !it.listening) "" else "系统音频中断") }
         clientState(); publish()
     }, { route -> mutable.update { it.copy(route = route) } })
 
@@ -127,8 +132,7 @@ class TalkieRuntime(private val app: Application) {
                 delay(if (state.value.listening) 100 else 1000)
                 val now = SystemClock.elapsedRealtime()
                 mutable.update { it.copy(retryAfterSeconds = ((loginRetryUntil - now + 999) / 1000).toInt().coerceAtLeast(0)) }
-                if (state.value.listening && (floor.requestId != null ||
-                        (state.value.overlay.enabled && now - lastEnvironmentCheck >= 1000))) {
+                if (state.value.listening && (floor.requestId != null || now - lastEnvironmentCheck >= 1000)) {
                     lastEnvironmentCheck = now
                     checkEnvironment()
                 }
@@ -139,6 +143,7 @@ class TalkieRuntime(private val app: Application) {
                     floor.end("REQUEST_TIMEOUT"); mutable.update { it.copy(notice = "申请超时，请松手重试") }
                 }
                 if (mutable.value.listening) {
+                    reconcileDirection()
                     if (socket != null && !floor.connected && now - connectingAt > 8000) lost("连接超时，正在重连")
                     if (floor.connected && now - lastPongAt > Protocol.LEASE_MS) lost("心跳超时，正在重连")
                     if (floor.connected && now - lastPingAt >= Protocol.HEARTBEAT_MS) heartbeat(now)
@@ -153,15 +158,62 @@ class TalkieRuntime(private val app: Application) {
     private fun canRecord() =
         ContextCompat.checkSelfPermission(app, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
+    // Read the configured policy, without starting an op. Evaluating a
+    // foreground-only permission while the screen is off yields IGNORED,
+    // which is temporary and must not tear down a working receiver.
+    private fun recordingBlocked(): Boolean {
+        val mode = try {
+            appOps.unsafeCheckOpRawNoThrow(AppOpsManager.OPSTR_RECORD_AUDIO, app.applicationInfo.uid, app.packageName)
+        } catch (_: SecurityException) {
+            return false // OEM restriction on checking our own op. Rely on AudioRecord callbacks.
+        }
+        return mode == AppOpsManager.MODE_IGNORED || mode == AppOpsManager.MODE_ERRORED
+    }
+
     private fun checkEnvironment() {
         unlocked = InteractionMonitor.unlocked(app)
         val granted = canRecord()
-        if (floor.permission != granted) floor.environment(permission = granted)
-        if (state.value.permission != granted) mutable.update { it.copy(permission = granted) }
+        mic.permission(granted)
+        if (mic.wantsSender && recordingBlocked()) mic.failed()
+        syncMicrophone()
         if (state.value.overlay.enabled && (!granted || !InteractionMonitor.overlayAllowed(app))) {
             setOverlayEnabled(false)
             notice("悬浮按钮权限已失效，请在应用内重新开启")
         }
+    }
+
+    private fun syncMicrophone() {
+        val canSend = mic.canRequest(rtc?.hasSender == true)
+        if (floor.permission != canSend) floor.environment(permission = canSend)
+        mutable.update { it.copy(permission = mic.granted, micUnavailable = mic.unavailable) }
+    }
+
+    private fun microphoneFailed() {
+        mic.permission(canRecord())
+        mic.failed()
+        syncMicrophone() // End any pending request or active lease before changing the transport.
+        publish()
+    }
+
+    fun retryMicrophone() {
+        checkEnvironment()
+        if (!state.value.foreground || !mic.granted || !mic.unavailable) return
+        if (recordingBlocked()) {
+            notice("麦克风受限，请检查系统设置")
+            return
+        }
+        mic.retry()
+        syncMicrophone()
+        publish()
+    }
+
+    private fun reconcileDirection() {
+        val active = rtc ?: return
+        val playing = floor.mediaReady && (floor.busy || SystemClock.elapsedRealtime() < playoutTailUntil)
+        if (!mic.needsNewConnection(active.hasSender, playing)) return
+        diagnostic("media_switch sender=${mic.wantsSender}")
+        disconnect()
+        connect()
     }
 
     fun permissionChanged() = interactionChanged(false)
@@ -256,6 +308,7 @@ class TalkieRuntime(private val app: Application) {
             floor.transmitting -> OverlayMode.TALKING
             floor.requestId != null -> OverlayMode.REQUESTING
             floor.busy -> OverlayMode.RECEIVING
+            !floor.permission -> OverlayMode.OFFLINE
             floor.listeners == 0 -> OverlayMode.NO_LISTENERS
             else -> OverlayMode.READY
         }
@@ -289,10 +342,13 @@ class TalkieRuntime(private val app: Application) {
         val address = runCatching { ServerAddress(server, BuildConfig.DEBUG) }.getOrElse {
             notice(it.message ?: "服务器地址无效"); return
         }
-        if (!Regex("[A-Za-z0-9_-]{3,32}").matches(username) || password.toByteArray().size !in 12..128) {
-            notice("账号为 3–32 位字母、数字、下划线或短横线，密码为 12–128 字节"); return
+        if (!Regex("[A-Za-z0-9_-]{3,32}").matches(username)) {
+            notice("账号限 3–32 位字母、数字、下划线或短横线"); return
         }
-        mutable.update { it.copy(loggingIn = true, notice = "正在登录…") }
+        if (password.toByteArray().size !in 12..128) {
+            notice("密码长度须为 12–128 字节"); return
+        }
+        mutable.update { it.copy(loggingIn = true, notice = "") }
         scope.launch {
             val result = runCatching {
                 withContext(Dispatchers.IO) {
@@ -309,7 +365,7 @@ class TalkieRuntime(private val app: Application) {
             }
             result.onSuccess { session ->
                 runCatching { store.save(session) }.onSuccess {
-                    mutable.update { it.copy(session = session, serverInput = address.base, notice = "登录成功，请主动开启收听") }
+                    mutable.update { it.copy(session = session, serverInput = address.base, notice = "") }
                 }.onFailure { notice("无法安全保存会话，请重试") }
             }.onFailure {
                 if ((it as? LoginFailure)?.code == 429) loginRetryUntil = SystemClock.elapsedRealtime() + it.retryAfter * 1000L
@@ -327,7 +383,7 @@ class TalkieRuntime(private val app: Application) {
         val session = state.value.session
         stopListening()
         store.clear(); mutable.update { TalkieState(serverInput = it.serverInput, foreground = it.foreground,
-            overlay = it.overlay, permission = it.permission, notice = "已退出当前账号") }
+            overlay = it.overlay, permission = it.permission) }
         if (session != null) scope.launch(Dispatchers.IO) {
             runCatching {
                 http.newCall(Request.Builder().url(ServerAddress(session.server, BuildConfig.DEBUG).http("api/logout"))
@@ -347,8 +403,10 @@ class TalkieRuntime(private val app: Application) {
     fun serviceStarted() {
         if (state.value.listening) return
         if (state.value.session == null) { service?.stopSelf(); return }
-        mutable.update { it.copy(listening = true, notice = "正在连接家庭频道…") }
+        mutable.update { it.copy(listening = true, notice = "") }
         floor.environment(listening = true)
+        attempts = 0
+        mic.retry()
         checkEnvironment()
         armOverlay()
         audio.start(); connect()
@@ -363,7 +421,7 @@ class TalkieRuntime(private val app: Application) {
         syncInteraction()
         clientState()
         mutable.update { it.copy(listening = false, connected = false, mediaReady = false,
-            members = emptyList(), holderId = null, notice = "收听已停止") }
+            members = emptyList(), holderId = null, notice = "") }
         reconnect?.cancel(); reconnect = null; connectJob?.cancel(); connectJob = null
         disconnect()
         audio.stop(); publish()
@@ -426,6 +484,7 @@ class TalkieRuntime(private val app: Application) {
         syncInteraction()
         val remaining = if (floor.transmitting) ((floor.talkUntil - SystemClock.elapsedRealtime() + 999) / 1000).toInt().coerceAtLeast(0) else 60
         mutable.update { it.copy(connected = floor.connected, mediaReady = floor.mediaReady,
+            reconnecting = it.listening && attempts > 0,
             requesting = floor.requestId != null && !floor.transmitting, transmitting = floor.transmitting,
             canPress = activityReady && floor.canRequest, secondsLeft = remaining,
             receiving = it.holderId != null && it.holderId != it.session?.userId && SystemClock.elapsedRealtime() < receivingUntil) }
@@ -487,12 +546,12 @@ class TalkieRuntime(private val app: Application) {
         }
     }
     private fun disconnect() {
-        floor.environment(connected = false, mediaReady = false)
+        floor.environment(connected = false, mediaReady = false, permission = false, busy = false, listeners = 0)
         generation++
         socket?.cancel(); socket = null
         rtc?.close(); rtc = null
         connectionId = "none"; versions.reset(); pings.clear(); acceptedPong = 0
-        receivedPackets = 0; receivingUntil = 0
+        receivedPackets = 0; receivingUntil = 0; playoutTailUntil = 0
         mutable.update { it.copy(members = emptyList(), holderId = null) }
     }
     private fun lost(reason: String) {
@@ -534,19 +593,24 @@ class TalkieRuntime(private val app: Application) {
                 floor.environment(connected = true)
                 snapshot(o)
                 clientState()
-                rtc = RtcAudio(app, offer = { sdp -> if (current == generation) send("rtc_offer") { put("sdp", sdp) } },
+                checkEnvironment()
+                diagnostic("media_start sender=${mic.wantsSender}")
+                rtc = RtcAudio(app, hasSender = mic.wantsSender,
+                    microphoneFailed = { if (current == generation) microphoneFailed() },
+                    offer = { sdp -> if (current == generation) send("rtc_offer") { put("sdp", sdp) } },
                     candidate = { c -> if (current == generation) send("rtc_ice") {
                         put("candidate", c?.sdp ?: JSONObject.NULL); put("sdp_mid", c?.sdpMid ?: JSONObject.NULL)
                         put("sdp_mline_index", c?.sdpMLineIndex ?: JSONObject.NULL)
                     } }, ready = { ready -> if (current == generation) {
                         floor.environment(mediaReady = ready)
-                        if (ready) { attempts = 0; notice("收听中，按住大按钮说话") }
+                        if (ready) { attempts = 0; notice("") }
                         clientState(); publish()
                     } }, failed = { if (current == generation) lost("语音通道中断，正在重连") },
                     reported = { _, received -> if (current == generation) {
                         if (received > receivedPackets) receivingUntil = SystemClock.elapsedRealtime() + 1500
                         receivedPackets = received; publish()
                     } })
+                syncMicrophone()
                 rtc?.setPlayout(floor.audioFocus)
                 rtc?.negotiate()
             }
@@ -615,7 +679,10 @@ class TalkieRuntime(private val app: Application) {
             diagnostic("snapshot_floor_changed state_version=$version")
             floor.end("SNAPSHOT_FLOOR_CHANGED")
         }
-        floor.environment(listeners = members.count { it.id != ownId && it.listening && it.ready }, busy = holder != null && holder != ownId)
+        val remoteSpeaking = holder != null && holder != ownId
+        // Signaling can beat the last buffered audio frames to the listener.
+        if (floor.busy && !remoteSpeaking) playoutTailUntil = SystemClock.elapsedRealtime() + 350
+        floor.environment(listeners = members.count { it.id != ownId && it.listening && it.ready }, busy = remoteSpeaking)
         mutable.update { it.copy(members = members, holderId = holder) }
         // Snapshots only describe state. They are never a grant and cannot open the microphone.
     }

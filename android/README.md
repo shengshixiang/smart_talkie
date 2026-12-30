@@ -18,7 +18,7 @@ android/gradlew -p android :app:testDebugUnitTest :app:assembleDebug :app:assemb
 - 测试报告：`app/build/reports/tests/testDebugUnitTest/index.html`。
 - Lint：`app/build/reports/lint-results-debug.html`。
 
-默认服务器是不可解析的占位地址，登录页可以输入完整 base URL。预设正式服务器时使用 `-PtalkieServerUrl=https://YOUR_HOST:9443/talkie/`；该构建参数只接受不含凭据的 HTTPS 地址。不要把账号、密码或 token 放进 Gradle 参数、Intent 或日志。
+默认服务器是不可解析的占位地址，登录页右上角的高级设置可输入完整 base URL。预设正式服务器时使用 `-PtalkieServerUrl=https://YOUR_HOST:9443/talkie/`。该构建参数只接受不含凭据的 HTTPS 地址。不要把账号、密码或 token 放进 Gradle 参数、Intent 或日志。
 
 ## 连接与操作
 
@@ -34,7 +34,7 @@ adb -s SERIAL shell am start -n com.smarttalkie.debug/com.smarttalkie.MainActivi
 
 使用 `10.0.2.2` 时无需 reverse。reverse 只代理 HTTP/WS；媒体候选由服务器发布，客户端接受其中可达的 IP（包括隔离模拟器验证的 `10.0.2.2`），UDP 7882 / ICE-TCP 7881 不经过 reverse 或 HTTPS 代理。模拟器的创建和复测方法见[项目首页](../README.md)。
 
-登录后主动打开「收听家人」。麦克风权限独立申请，收听不需要麦克风授权。先允许权限，再持续按住大按钮；获准、35ms 振动完成并再次校验后才开麦。松手、滑出、系统取消、真实键盘失焦、窗口失焦、离开前台、失联、音频焦点丢失、没有其他有效听众均先停采，再尽力释放。键盘支持空格、Enter、方向中心按住，Escape 取消；第二根手指不接管第一根手指的手势。
+登录后点「开启收听」或底部「收听」。没授权也能接收语音，其他成员发言时大键显示讲话人。要发言时点「开启麦克风」，拒绝后仍可收听。授权后要重新按住大键，获准、35ms 振动完成并再次校验后才开麦。松手、滑出、系统取消、真实键盘失焦、窗口失焦、离开前台、失联、音频焦点丢失、没有其他有效听众均先停采，再尽力释放。键盘支持空格、Enter、方向中心按住，Escape 取消。第二根手指不接管第一根手指的手势。
 
 收听前台服务只由用户启动，通知可停止。锁屏和普通后台仅收听。断线按 0.5/1/2/4/8 秒（±20%，封顶 8 秒）重建 WS 与 PC，只恢复收听。主动停止、进程被杀后或重启不会自动重启收听。来电等音频焦点中断暂停采集和播放，焦点恢复只恢复收听。默认扬声器，耳机接入切换，断开恢复。蓝牙路由在 Android 12+ 可能需要可选的附近设备权限。
 
@@ -52,7 +52,9 @@ adb -s SERIAL shell am start -n com.smarttalkie.debug/com.smarttalkie.MainActivi
 
 每次按下用新 UUID；只有当前 connection/request/lease、仍按住、前台、收听、权限、焦点、RTC 与听众都有效时才采集。`state` 只显示频道状态，不能开麦。每秒 JSON ping 携当前有效 request/lease 才续约；客户端用单调时钟与服务器时间、完整 RTT、200ms 安全余量保守判断 2500ms 租约和 60 秒 deadline。最近已确认租约到期就本地停采，迟到 pong 不会恢复。
 
-WebRTC 预建音频发送/接收路径，但在添加音轨前调用 `setAudioRecording(false)`。授权后才 `setAudioRecording(true)`，停止时先原生关闭录音，再禁用音轨。固定使用 `io.github.webrtc-sdk:android:137.7151.05`，该版本的[上游变更记录](https://github.com/webrtc-sdk/android/blob/main/CHANGES.md)包含麦克风关闭和音频处理修复。Opus 单声道、48kHz RTP 时钟、20ms ptime、20kbps 初始上限，payload type 从实际 SDP 获取。
+未授权或录音不可用时，WebRTC 只添加一个 `RECV_ONLY` 音频收发器，不创建本地音源和发送音轨。录音初始化、启动或采集失败时，立即停止发言，回到只收模式。故障状态跨网络重连保留，用户可主动重试。v1 每条连接只允许一次 offer，改变方向时等当前家人讲完再换连接，旧手势和旧授权失效。系统撤销权限若终止应用进程，仍须手动重新开启收听。
+
+双向模式在添加音轨前调用 `setAudioRecording(false)`。获准发言后才 `setAudioRecording(true)`，停止时先原生关闭录音，再禁用音轨。固定使用 `io.github.webrtc-sdk:android:137.7151.05`。Opus 单声道、48kHz RTP 时钟、20ms ptime、20kbps 初始上限，payload type 从实际 SDP 获取。
 
 每个 PC 只协商一轮，`GATHER_ONCE`。本地 `rtc_offer` 设置成功后才发送缓存候选和唯一一次 null EOC；两端候选按 mid/index/candidate 去重，结束后拒收新候选，最多缓存 256 条，关闭后拒绝全部旧回调。新连接使用全新的 `IceRound` 与 connection generation。
 

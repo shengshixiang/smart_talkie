@@ -1,5 +1,5 @@
 {
-  "captured_at_utc": "2026-12-30T13:10:06.153924+00:00",
+  "captured_at_utc": "2026-12-30T15:07:12.501446+00:00",
   "scope": "read-only lexical source inventory; no build, HTTP/WS, Pion or device execution",
   "files": [
     {
@@ -134,8 +134,13 @@
     },
     {
       "path": "android/app/src/main/java/com/smarttalkie/MainActivity.kt",
-      "sha256": "81208cb35310c7dcf994fd6454a2df3932559bd4e1bf913f5b39de65f41ac98b",
-      "lines": 337
+      "sha256": "69b3f1a7f4119e1a3bd7db1355e9e5e291545f4512f32c1535c73a65ddb1fcba",
+      "lines": 551
+    },
+    {
+      "path": "android/app/src/main/java/com/smarttalkie/MicrophonePolicy.kt",
+      "sha256": "b58b30dcbcb53b19fdfeabce9b92ace69de37e54bf1a59768aae41d2fdf79f9f",
+      "lines": 26
     },
     {
       "path": "android/app/src/main/java/com/smarttalkie/OverlayContract.kt",
@@ -169,13 +174,13 @@
     },
     {
       "path": "android/app/src/main/java/com/smarttalkie/OverlaySettings.kt",
-      "sha256": "bf232f6b99b96737b835ec28d5431eff4c7da4223dc256dda6b69c06ffacc1fb",
-      "lines": 156
+      "sha256": "0f63e5b4cb38a7dea201fd4586a6eace675e4f5f56a7791d2423370f4a9fa650",
+      "lines": 100
     },
     {
       "path": "android/app/src/main/java/com/smarttalkie/OverlaySettingsPermissions.kt",
-      "sha256": "daf65b8aeb36b1b6a2d8b5babb309aa51e0eaea50443c9813e573cfbc9028e94",
-      "lines": 161
+      "sha256": "65cada5e17e59e4ef7037207fbf852b8ecdb082340bea3a0c943fc577e5e7411",
+      "lines": 204
     },
     {
       "path": "android/app/src/main/java/com/smarttalkie/OverlayWindow.kt",
@@ -194,8 +199,8 @@
     },
     {
       "path": "android/app/src/main/java/com/smarttalkie/RtcAudio.kt",
-      "sha256": "ec42dcbebbea0adf1e4fcd3ab9d8db46d006852cb79f953be2fd3859e50d7030",
-      "lines": 177
+      "sha256": "bd94c9171b16f97b2f75e443785d433354de519386085b853cbd6456dcb0949e",
+      "lines": 212
     },
     {
       "path": "android/app/src/main/java/com/smarttalkie/ServerAddress.kt",
@@ -214,8 +219,18 @@
     },
     {
       "path": "android/app/src/main/java/com/smarttalkie/TalkieRuntime.kt",
-      "sha256": "703808fd5960cf58a8126ee384c1b1e86373c3381ce06b6966b30596a1bcffe9",
-      "lines": 628
+      "sha256": "8edb5a1ce0f9a027667e2211c7ec7a8158aae70b4c04dff5201cc886252db74f",
+      "lines": 695
+    },
+    {
+      "path": "android/app/src/main/java/com/smarttalkie/TalkieUiComponents.kt",
+      "sha256": "a03c0c28403ec9dcfb76d128c72ad9402f87f287dbfa588e20166552f46e5b88",
+      "lines": 160
+    },
+    {
+      "path": "android/app/src/main/java/com/smarttalkie/TalkieUiPolicy.kt",
+      "sha256": "976450eaf983a00970cde2f3ad9c911ae9b6b93fd7505e92ab6ad4a1090e1ccf",
+      "lines": 108
     },
     {
       "path": "server/internal/talkie/admin.html",

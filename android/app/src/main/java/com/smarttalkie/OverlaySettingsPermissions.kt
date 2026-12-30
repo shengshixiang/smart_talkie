@@ -24,7 +24,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 /** Only an explicit switch action owns an attempt; an ordinary resume never starts one. */
 internal class OverlaySettingsPermissions(private val context: Context, private val runtime: TalkieRuntime) {
-    private enum class Step { NONE, MICROPHONE, OVERLAY }
+    private enum class Step { NONE, MICROPHONE, MICROPHONE_SETTINGS, OVERLAY }
     private var step by mutableStateOf(Step.NONE)
     private var requestingSession: Session? = null
     private var displayedSession = runtime.state.value.session
@@ -34,6 +34,11 @@ internal class OverlaySettingsPermissions(private val context: Context, private 
         private set
     var enable: () -> Unit = {}
         internal set
+    var openMicrophoneSettings: () -> Unit = {}
+        internal set
+    var microphoneBlocked by mutableStateOf(false)
+        private set
+    private val uiPreferences = context.getSharedPreferences("ui_permissions", 0)
 
     private fun microphoneAllowed() = ContextCompat.checkSelfPermission(context,
         Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
@@ -46,8 +51,16 @@ internal class OverlaySettingsPermissions(private val context: Context, private 
         message = ""
         if (microphoneAllowed()) requestOverlayIfNeeded(requestOverlay)
         else {
+            val activity = context as? androidx.activity.ComponentActivity
+            if (microphoneAction(false, uiPreferences.getBoolean("microphone_asked", false),
+                    activity?.shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO) == true) == MicrophoneAction.SETTINGS) {
+                microphoneBlocked = true
+                fail("麦克风权限已关闭，仍可收听。")
+                return
+            }
+            uiPreferences.edit().putBoolean("microphone_asked", true).apply()
             step = Step.MICROPHONE
-            message = "请允许麦克风；未允许仍可收听家人。"
+            message = "请允许麦克风，仍可收听。"
             runCatching(requestMicrophone).onFailure { fail("无法打开麦克风授权，请稍后主动重试；仍可收听家人。") }
         }
     }
@@ -57,17 +70,36 @@ internal class OverlaySettingsPermissions(private val context: Context, private 
         if (step != Step.MICROPHONE) return
         if (!sameSession()) { cancel(); return }
         if (!granted || !microphoneAllowed()) {
-            fail("未允许麦克风，桌面悬浮按钮保持关闭；仍可收听家人。若系统不再询问，可到系统应用权限中允许后主动重试。")
+            microphoneBlocked = (context as? androidx.activity.ComponentActivity)
+                ?.shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO) != true
+            fail("未允许麦克风，仍可收听家人。")
         } else requestOverlayIfNeeded(requestOverlay)
+    }
+
+    fun beginMicrophoneSettings(launch: () -> Unit) {
+        if (pending || runtime.state.value.session == null || runtime.state.value.overlay.enabled) return
+        requestingSession = runtime.state.value.session
+        step = Step.MICROPHONE_SETTINGS
+        message = "请在系统设置中开启麦克风。"
+        runCatching(launch).onFailure { fail("无法打开系统设置，请稍后重试。") }
+    }
+
+    fun microphoneSettingsResult(requestOverlay: () -> Unit) {
+        runtime.permissionChanged()
+        if (step != Step.MICROPHONE_SETTINGS) return
+        if (!sameSession()) { cancel(); return }
+        if (microphoneAllowed()) { microphoneBlocked = false; requestOverlayIfNeeded(requestOverlay) }
+        else fail("麦克风未开启，仍可收听。")
     }
 
     private fun requestOverlayIfNeeded(requestOverlay: () -> Unit) {
         if (!sameSession()) { cancel(); return }
+        microphoneBlocked = false
         step = Step.OVERLAY
         overlaySettingsLeftApp = false
         if (overlayAllowed()) finishOverlayRequest()
         else {
-            message = "请在系统设置中允许“显示在其他应用上层”，然后返回；取消会保持关闭。"
+            message = "请允许显示在其他应用上层。"
             runCatching(requestOverlay).onFailure {
                 fail("无法打开系统悬浮权限设置，桌面按钮保持关闭；可在系统应用设置中允许“显示在其他应用上层”后主动重试。")
             }
@@ -94,6 +126,7 @@ internal class OverlaySettingsPermissions(private val context: Context, private 
         if (displayedSession != runtime.state.value.session) {
             clearAttempt()
             message = ""
+            microphoneBlocked = false
             displayedSession = runtime.state.value.session
         }
     }
@@ -138,6 +171,16 @@ internal fun rememberOverlaySettingsPermissions(runtime: TalkieRuntime): Overlay
     val microphone = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         permissions.microphoneResult(granted) {
             overlay.launch(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")))
+        }
+    }
+    val microphoneSettings = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        permissions.microphoneSettingsResult {
+            overlay.launch(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")))
+        }
+    }
+    permissions.openMicrophoneSettings = {
+        permissions.beginMicrophoneSettings {
+            microphoneSettings.launch(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")))
         }
     }
     permissions.enable = {
